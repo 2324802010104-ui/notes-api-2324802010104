@@ -1,8 +1,17 @@
 const express = require('express');
 const os = require('os');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const mongoose = require('mongoose');
+const notesRouter = require('./routes/notes');
+const authRouter = require('./routes/auth');
+
+mongoose.set('sanitizeFilter', true); // lớp phòng thủ thứ hai chống NoSQL injection
 
 const app = express();
-app.use(express.json());
+app.set('trust proxy', 1);            // Codespaces và Vercel đứng sau proxy
+app.use(helmet());                    // các header bảo mật HTTP
+app.use(express.json({ limit: '100kb' }));
 
 app.get('/', (req, res) => {
   res.json({
@@ -14,6 +23,16 @@ app.get('/', (req, res) => {
     uptimeSec: Math.round(os.uptime()),
     time: new Date().toISOString()
   });
+});
+
+app.use('/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20 }), authRouter);
+app.use('/notes', notesRouter);
+
+app.use((err, req, res, next) => {
+  console.error(err);
+  const clientError = ['ValidationError', 'CastError'].includes(err.name)
+    || err.code === 'LIMIT_FILE_SIZE';
+  res.status(clientError ? 400 : 500).json({ error: err.message });
 });
 
 module.exports = app;
