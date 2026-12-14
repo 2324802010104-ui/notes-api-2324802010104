@@ -28,13 +28,13 @@ app.get('/', (req, res) => {
 });
 
 app.use('/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20 }), authRouter);
+if (process.env.ENABLE_METRICS === 'true') {
+  app.get('/metrics', async (req, res) => {
+    res.set('Content-Type', register.contentType);
+    res.end(await register.metrics());
+  });
+}
 app.get('/health', (req, res) => {
-        if (process.env.ENABLE_METRICS === 'true') {
-        app.get('/metrics', async (req, res) => {
-          res.set('Content-Type', register.contentType);
-          res.end(await register.metrics());
-        });
-      }
   const dbUp = mongoose.connection.readyState === 1;
   res.status(dbUp ? 200 : 503).json({
     status: dbUp ? 'ok' : 'degraded',
